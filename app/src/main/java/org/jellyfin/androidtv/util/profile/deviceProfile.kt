@@ -409,8 +409,6 @@ fun createDeviceProfile(
 
 	// TODO Use VideoRangeType enum with Jellyfin 10.11 based SDK
 	val unsupportedRangeTypesHevc = buildSet {
-		if (jellyfinTenEleven) add("DOVIInvalid")
-
 		if (!supportsHevcDolbyVisionEL) {
 			if (jellyfinTenEleven) {
 				add("DOVIWithEL")

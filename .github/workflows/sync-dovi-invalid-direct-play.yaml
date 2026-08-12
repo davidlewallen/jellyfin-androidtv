@@ -1,0 +1,49 @@
+name: Sync Dolby Vision patch
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync upstream and reapply patch
+        env:
+          PATCH_BRANCH: patch/dovi-invalid-direct-play
+          UPSTREAM_REPOSITORY: jellyfin/jellyfin-androidtv
+        run: |
+          set -euo pipefail
+
+          workflow=.github/workflows/sync-dovi-invalid-direct-play.yaml
+          profile=app/src/main/java/org/jellyfin/androidtv/util/profile/deviceProfile.kt
+          cp "$workflow" /tmp/sync-dovi-invalid-direct-play.yaml
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "https://github.com/$UPSTREAM_REPOSITORY.git"
+          git fetch upstream master
+
+          git push origin upstream/master:master
+          git checkout -B "$PATCH_BRANCH" upstream/master
+
+          if ! grep -A 2 -F "val unsupportedRangeTypesHevc = buildSet {" "$profile" | grep -Fqx $'\t\tadd(VideoRangeType.DOVI_INVALID)'; then
+            echo "The upstream HEVC Dolby Vision rule changed; review the official fix before refreshing this patch." >&2
+            exit 1
+          fi
+
+          perl -0pi -e 's/(val unsupportedRangeTypesHevc = buildSet \{\n)\t\tadd\(VideoRangeType\.DOVI_INVALID\)\n\n/$1/' "$profile"
+          mkdir -p "$(dirname "$workflow")"
+          cp /tmp/sync-dovi-invalid-direct-play.yaml "$workflow"
+
+          git add "$profile" "$workflow"
+          git commit -m "Allow HEVC DOVIInvalid direct play"
+          git push --force-with-lease origin "HEAD:$PATCH_BRANCH"

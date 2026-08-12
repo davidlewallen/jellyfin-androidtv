@@ -445,8 +445,6 @@ fun createDeviceProfile(
 	}
 
 	val unsupportedRangeTypesHevc = buildSet {
-		add(VideoRangeType.DOVI_INVALID)
-
 		if (!supportsHevcDolbyVisionEL) {
 			if (
 				!KnownDefects.unreportedDoviProfile7Support ||
